@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Attention Is All You Need — 交互式图解</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- KaTeX for math rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
+</head>
+<body>
+
+<!-- ========== NAV ========== -->
+<nav class="nav" id="nav">
+  <div class="nav-brand">🤖 Transformer 图解</div>
+  <ul class="nav-links">
+    <li><a href="#hero">概览</a></li>
+    <li><a href="#background">背景</a></li>
+    <li><a href="#architecture">架构</a></li>
+    <li><a href="#attention">注意力</a></li>
+    <li><a href="#multihead">多头注意力</a></li>
+    <li><a href="#positional">位置编码</a></li>
+    <li><a href="#training">训练</a></li>
+    <li><a href="#quiz">测验</a></li>
+  </ul>
+</nav>
+
+<!-- ========== HERO ========== -->
+<section class="hero" id="hero">
+  <div class="hero-content">
+    <div class="paper-badge">Google Brain · 2017 · NeurIPS</div>
+    <h1>Attention Is All You Need</h1>
+    <p class="hero-sub">通过交互式图解，深度理解 Transformer 论文的每一个核心概念</p>
+    <div class="hero-authors">
+      Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser, Illia Polosukhin
+    </div>
+    <div class="hero-stats">
+      <div class="stat"><span class="stat-num">6</span><span class="stat-label">Encoder 层</span></div>
+      <div class="stat"><span class="stat-num">8</span><span class="stat-label">注意力头数</span></div>
+      <div class="stat"><span class="stat-num">512</span><span class="stat-label">d_model 维度</span></div>
+      <div class="stat"><span class="stat-num">28.4</span><span class="stat-label">BLEU 分数</span></div>
+    </div>
+    <a href="#background" class="hero-btn">开始学习 →</a>
+  </div>
+  <div class="hero-visual">
+    <canvas id="heroCanvas" width="380" height="380"></canvas>
+  </div>
+</section>
+
+<!-- ========== BACKGROUND ========== -->
+<section class="section" id="background">
+  <div class="section-inner">
+    <div class="section-label">Section 01</div>
+    <h2 class="section-title">为什么需要 Transformer？</h2>
+    <p class="section-desc">在 Transformer 出现之前，NLP 任务主要依靠 RNN/LSTM。但它们有致命缺陷——无法并行。</p>
+
+    <div class="comparison-cards">
+      <!-- RNN Card -->
+      <div class="comp-card rnn-card">
+        <div class="comp-icon">🔄</div>
+        <h3>RNN / LSTM</h3>
+        <ul class="comp-list bad">
+          <li>❌ 串行计算，无法并行</li>
+          <li>❌ 长序列梯度消失</li>
+          <li>❌ 信息只通过单一隐状态传递</li>
+          <li>❌ 训练极慢（数周）</li>
+        </ul>
+        <div class="rnn-viz" id="rnnViz">
+          <div class="rnn-cells">
+            <div class="rnn-cell" data-idx="0">h₁</div>
+            <div class="rnn-arrow">→</div>
+            <div class="rnn-cell" data-idx="1">h₂</div>
+            <div class="rnn-arrow">→</div>
+            <div class="rnn-cell" data-idx="2">h₃</div>
+            <div class="rnn-arrow">→</div>
+            <div class="rnn-cell" data-idx="3">h₄</div>
+          </div>
+          <div class="rnn-inputs">
+            <span>x₁</span><span>x₂</span><span>x₃</span><span>x₄</span>
+          </div>
+          <div class="rnn-note">▲ 必须等 h₁ 算完才能算 h₂</div>
+        </div>
+      </div>
+
+      <!-- Transformer Card -->
+      <div class="comp-card tf-card">
+        <div class="comp-icon">⚡</div>
+        <h3>Transformer</h3>
+        <ul class="comp-list good">
+          <li>✅ 完全并行计算</li>
+          <li>✅ 任意距离依赖 O(1) 路径</li>
+          <li>✅ 全局注意力机制</li>
+          <li>✅ 8 GPU 训练 12 小时</li>
+        </ul>
+        <div class="tf-viz">
+          <div class="tf-tokens">
+            <div class="tf-tok">我</div>
+            <div class="tf-tok">爱</div>
+            <div class="tf-tok">学</div>
+            <div class="tf-tok">习</div>
+          </div>
+          <div class="attention-lines" id="attnLines"></div>
+          <div class="tf-note">▲ 所有 token 同时互相关注</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Key insight -->
+    <div class="insight-box">
+      <div class="insight-icon">💡</div>
+      <div class="insight-text">
+        <strong>核心洞察：</strong>序列中任意两个位置的关联，不需要通过中间节点逐步传递（RNN），
+        也不需要堆叠多层卷积（CNN）。注意力机制可以在 <strong>O(1)</strong> 步内直接建立任意位置间的依赖关系。
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== ARCHITECTURE ========== -->
+<section class="section section-dark" id="architecture">
+  <div class="section-inner">
+    <div class="section-label">Section 02</div>
+    <h2 class="section-title">Transformer 整体架构</h2>
+    <p class="section-desc">Encoder 将输入序列编码，Decoder 自回归地生成输出序列。点击各模块查看详解。</p>
+
+    <div class="arch-container">
+      <!-- Arch SVG diagram -->
+      <div class="arch-diagram">
+        <div class="arch-flow">
+
+          <!-- Encoder side -->
+          <div class="arch-side encoder-side">
+            <div class="arch-side-label">Encoder（×6）</div>
+
+            <div class="arch-block" data-module="feedforward" tabindex="0">
+              <span>Feed Forward</span>
+            </div>
+            <div class="arch-conn"></div>
+            <div class="arch-block arch-block-add">Add &amp; Norm</div>
+            <div class="arch-conn"></div>
+            <div class="arch-block arch-block-attn" data-module="self-attn" tabindex="0">
+              <span>Multi-Head Attention</span>
+              <small>自注意力</small>
+            </div>
+            <div class="arch-conn"></div>
+            <div class="arch-block arch-block-add">Add &amp; Norm</div>
+            <div class="arch-conn"></div>
+            <div class="arch-block arch-block-emb" data-module="embedding" tabindex="0">
+              <span>Input Embedding</span>
+            </div>
+            <div class="arch-conn"></div>
+            <div class="arch-block arch-block-pos" data-module="positional" tabindex="0">
+              <span>Positional Encoding</span>
+            </div>
+            <div class="arch-conn"></div>
+            <div class="arch-io">输入序列<br/><small>（如：英语句子）</small></div>
+          </div>
+
+          <!-- Center arrow -->
+          <div class="arch-center-arrow">
+            <div class="arch-cross-arrow">→</div>
+            <small>z (编码表示)</small>
+          </div>
+
+          <!-- Decoder side -->
+          <div class="arch-side decoder-side">
+            <div class="arch-side-label">Decoder（×6）</div>
+
+            <div class="arch-io arch-io-out">输出概率<br/><small>Softmax</small></div>
+            <div class="arch-conn"></div>
+            <div class="arch-block arch-block-emb">Linear</div>
+            <div class="arch-conn"></div>
+            <div class="arch-block" data-module="feedforward" tabindex="0">
+              <span>Feed Forward</span>
+            </div>
+            <div class="arch-conn"></div>
+            <div class="arch-block arch-block-add">Add &amp; Norm</div>
+            <div class="arch-conn"></div>
+            <div class="arch-block arch-block-attn" data-module="cross-attn" tabindex="0">
+              <span>Multi-Head Attention</span>
+              <small>交叉注意力 (K,V←Encoder)</small>
+            </div>
+            <div class="arch-conn"></div>
+            <div class="arch-block arch-block-add">Add &amp; Norm</div>
+            <div class="arch-conn"></div>
+            <div class="arch-block arch-block-attn arch-block-masked" data-module="masked-attn" tabindex="0">
+              <span>Masked Multi-Head Attention</span>
+              <small>掩码自注意力</small>
+            </div>
+            <div class="arch-conn"></div>
+            <div class="arch-block arch-block-add">Add &amp; Norm</div>
+            <div class="arch-conn"></div>
+            <div class="arch-block arch-block-emb" data-module="embedding" tabindex="0">
+              <span>Output Embedding</span>
+            </div>
+            <div class="arch-conn"></div>
+            <div class="arch-block arch-block-pos" data-module="positional" tabindex="0">
+              <span>Positional Encoding</span>
+            </div>
+            <div class="arch-conn"></div>
+            <div class="arch-io">输出序列（右移一位）<br/><small>（如：德语译文）</small></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Module detail panel -->
+      <div class="module-panel" id="modulePanel">
+        <div class="module-panel-content" id="modulePanelContent">
+          <div class="module-hint">👆 点击架构图中的模块查看详解</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Residual connection explain -->
+    <div class="residual-explain">
+      <h3>残差连接 &amp; Layer Norm</h3>
+      <div class="residual-viz">
+        <div class="res-input">x</div>
+        <div class="res-fork">
+          <div class="res-path res-direct">直接连接</div>
+          <div class="res-path res-sublayer">子层 F(x)</div>
+        </div>
+        <div class="res-add">x + F(x)</div>
+        <div class="res-norm">LayerNorm</div>
+        <div class="res-output">输出</div>
+      </div>
+      <p class="formula-box">$$\text{output} = \text{LayerNorm}(x + \text{Sublayer}(x))$$</p>
+      <p class="explain-text">残差连接使梯度可以直接从输出传回输入，有效缓解深层网络的梯度消失问题。所有子层输出维度统一为 $d_{model} = 512$。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ========== ATTENTION ========== -->
+<section class="section" id="attention">
+  <div class="section-inner">
+    <div class="section-label">Section 03</div>
+    <h2 class="section-title">Scaled Dot-Product Attention</h2>
+    <p class="section-desc">注意力机制的本质是「全局信息查询」。给定查询 Q，在键值对 (K, V) 中找到最相关的信息。</p>
+
+    <!-- QKV Intuition -->
+    <div class="qkv-intro">
+      <div class="qkv-card">
+        <div class="qkv-icon q-icon">Q</div>
+        <h4>Query（查询）</h4>
+        <p>当前 token 想查询什么信息？<br/>如：「我」想找与我关系最密切的词</p>
+      </div>
+      <div class="qkv-arrow">×</div>
+      <div class="qkv-card">
+        <div class="qkv-icon k-icon">K</div>
+        <h4>Key（键）</h4>
+        <p>每个 token 能提供什么类型的信息？<br/>用于与 Query 计算相似度</p>
+      </div>
+      <div class="qkv-arrow">→</div>
+      <div class="qkv-card">
+        <div class="qkv-icon v-icon">V</div>
+        <h4>Value（值）</h4>
+        <p>每个 token 实际携带的内容<br/>按注意力权重加权求和</p>
+      </div>
+    </div>
+
+    <!-- Interactive Self-Attention -->
+    <div class="self-attn-demo">
+      <h3>交互式自注意力演示</h3>
+      <p class="demo-hint">选择一个句子，点击任意词语，查看它对其他词的注意力权重</p>
+
+      <div class="sentence-selector">
+        <button class="sent-btn active" data-sent="0">示例 1：「我爱学习机器学习」</button>
+        <button class="sent-btn" data-sent="1">示例 2：「The cat sat on the mat」</button>
+        <button class="sent-btn" data-sent="2">示例 3：「它使翻译更加困难」</button>
+      </div>
+
+      <div class="attn-stage" id="attnStage">
+        <div class="attn-tokens" id="attnTokens"></div>
+        <canvas class="attn-canvas" id="attnCanvas" height="120"></canvas>
+        <div class="attn-tokens attn-tokens-bottom" id="attnTokensBottom"></div>
+      </div>
+
+      <div class="attn-weights-bar" id="attnWeightsBar">
+        <p class="weights-hint">点击上方词语查看注意力分布 ↑</p>
+      </div>
+    </div>
+
+    <!-- Formula step by step -->
+    <div class="formula-steps">
+      <h3>注意力计算步骤</h3>
+      <div class="steps-container">
+        <div class="step-item active" data-step="1">
+          <div class="step-num">1</div>
+          <div class="step-content">
+            <h4>计算相似度得分</h4>
+            <p class="formula-box">$\text{score} = QK^T$</p>
+            <p>Query 与所有 Key 做点积，得到相关性分数</p>
+          </div>
+        </div>
+        <div class="step-item" data-step="2">
+          <div class="step-num">2</div>
+          <div class="step-content">
+            <h4>缩放（防止梯度消失）</h4>
+            <p class="formula-box">$\text{scaled} = \frac{QK^T}{\sqrt{d_k}}$</p>
+            <p>除以 $\sqrt{d_k}$ 防止点积值过大，避免 softmax 进入梯度极小区域</p>
+          </div>
+        </div>
+        <div class="step-item" data-step="3">
+          <div class="step-num">3</div>
+          <div class="step-content">
+            <h4>Softmax 归一化</h4>
+            <p class="formula-box">$\text{weights} = \text{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}}\right)$</p>
+            <p>将分数转为概率分布（和为 1），即注意力权重</p>
+          </div>
+        </div>
+        <div class="step-item" data-step="4">
+          <div class="step-num">4</div>
+          <div class="step-content">
+            <h4>加权求和</h4>
+            <p class="formula-box">$$\text{Attention}(Q,K,V) = \text{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}}\right)V$$</p>
+            <p>用权重对 Value 加权求和，得到最终输出</p>
+          </div>
+        </div>
+      </div>
+      <div class="steps-nav">
+        <button class="steps-btn" id="stepPrev" disabled>← 上一步</button>
+        <span id="stepIndicator">1 / 4</span>
+        <button class="steps-btn" id="stepNext">下一步 →</button>
+      </div>
+    </div>
+
+    <!-- Softmax Visualizer -->
+    <div class="softmax-viz">
+      <h3>Softmax 可视化：为什么要除以 $\sqrt{d_k}$？</h3>
+      <div class="softmax-controls">
+        <label>$d_k$ 值：<input type="range" id="dkSlider" min="1" max="512" value="64" /></label>
+        <span id="dkValue">64</span>
+      </div>
+      <canvas id="softmaxCanvas" width="600" height="200"></canvas>
+      <p class="softmax-note" id="softmaxNote"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ========== MULTI-HEAD ========== -->
+<section class="section section-dark" id="multihead">
+  <div class="section-inner">
+    <div class="section-label">Section 04</div>
+    <h2 class="section-title">Multi-Head Attention</h2>
+    <p class="section-desc">用 h=8 个「头」并行计算不同子空间的注意力，捕捉多种语义关系。</p>
+
+    <div class="multihead-formula">
+      <p class="formula-box">$$\text{MultiHead}(Q,K,V) = \text{Concat}(\text{head}_1,\ldots,\text{head}_h)W^O$$</p>
+      <p class="formula-box">$$\text{head}_i = \text{Attention}(QW_i^Q,\ KW_i^K,\ VW_i^V)$$</p>
+    </div>
+
+    <!-- Interactive multi-head viz -->
+    <div class="multihead-demo">
+      <div class="mh-params">
+        <label>头数 h：
+          <input type="range" id="headSlider" min="1" max="8" value="8" />
+          <span id="headCount">8</span>
+        </label>
+        <label>d_model：<strong>512</strong></label>
+        <label>d_k = d_v = d_model/h：<strong id="dkPerHead">64</strong></label>
+      </div>
+
+      <div class="mh-visual" id="mhVisual">
+        <!-- heads generated by JS -->
+      </div>
+
+      <div class="mh-concat">
+        <div class="mh-concat-label">Concat → Linear (W<sup>O</sup>)</div>
+        <div class="mh-concat-bar" id="mhConcatBar"></div>
+        <div class="mh-concat-output">输出：512 维向量</div>
+      </div>
+    </div>
+
+    <div class="head-roles">
+      <h3>不同 Head 学到的内容（论文附录可视化）</h3>
+      <div class="head-role-cards">
+        <div class="hr-card">
+          <div class="hr-num">Head 1-2</div>
+          <div class="hr-desc">语法依存关系（主谓宾）</div>
+        </div>
+        <div class="hr-card">
+          <div class="hr-num">Head 3-4</div>
+          <div class="hr-desc">代词指代解析</div>
+        </div>
+        <div class="hr-card">
+          <div class="hr-num">Head 5-6</div>
+          <div class="hr-desc">短语结构 / 远距离依赖</div>
+        </div>
+        <div class="hr-card">
+          <div class="hr-num">Head 7-8</div>
+          <div class="hr-desc">语义相似词关联</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Masked attention explain -->
+    <div class="masked-explain">
+      <h3>Masked Multi-Head Attention（Decoder 特有）</h3>
+      <p>Decoder 生成第 t 个词时，不能「看到」第 t+1 及之后的词（防止信息泄露）。</p>
+      <div class="mask-demo">
+        <div class="mask-matrix" id="maskMatrix">
+          <!-- generated by JS -->
+        </div>
+        <div class="mask-legend">
+          <span class="mask-allow">■ 可关注</span>
+          <span class="mask-block">■ 屏蔽（设为 -∞）</span>
+        </div>
+      </div>
+      <p class="formula-box">将被屏蔽位置的得分设为 $-\infty$，经 softmax 后权重接近 $0$</p>
+    </div>
+  </div>
+</section>
+
+<!-- ========== POSITIONAL ENCODING ========== -->
+<section class="section" id="positional">
+  <div class="section-inner">
+    <div class="section-label">Section 05</div>
+    <h2 class="section-title">位置编码</h2>
+    <p class="section-desc">Transformer 没有 RNN 的时序结构，需要额外注入位置信息。使用正弦/余弦函数编码每个位置。</p>
+
+    <div class="pe-formula">
+      <p class="formula-box">$$PE_{(pos,2i)} = \sin\!\left(\frac{pos}{10000^{2i/d_{model}}}\right)$$</p>
+      <p class="formula-box">$$PE_{(pos,2i+1)} = \cos\!\left(\frac{pos}{10000^{2i/d_{model}}}\right)$$</p>
+    </div>
+
+    <div class="pe-why">
+      <div class="pe-why-item">
+        <div class="pe-why-icon">🔢</div>
+        <div>
+          <h4>唯一性</h4>
+          <p>每个位置的编码向量都不同</p>
+        </div>
+      </div>
+      <div class="pe-why-item">
+        <div class="pe-why-icon">↔️</div>
+        <div>
+          <h4>相对性</h4>
+          <p>$PE_{pos+k}$ 是 $PE_{pos}$ 的线性函数，方便学习相对位置</p>
+        </div>
+      </div>
+      <div class="pe-why-item">
+        <div class="pe-why-icon">♾️</div>
+        <div>
+          <h4>可外推</h4>
+          <p>可处理比训练序列更长的序列</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive PE heatmap -->
+    <div class="pe-heatmap-container">
+      <h3>位置编码热力图（交互式）</h3>
+      <div class="pe-controls">
+        <label>最大位置：<input type="range" id="peMaxPos" min="10" max="100" value="50" /><span id="peMaxPosVal">50</span></label>
+        <label>维度数：<input type="range" id="peDim" min="16" max="128" value="64" step="16" /><span id="peDimVal">64</span></label>
+      </div>
+      <canvas id="peCanvas" width="700" height="280"></canvas>
+      <div class="pe-axis-labels">
+        <span>← 维度 (i) →</span>
+        <span class="pe-pos-label">↕ 位置 (pos)</span>
+      </div>
+      <p class="pe-note">颜色越亮表示编码值越大（接近 +1），越暗表示越小（接近 -1）。不同维度的周期从 $2\pi$ 到 $10000 \cdot 2\pi$ 呈几何级数排列。</p>
+    </div>
+
+    <!-- PE + Embedding combine -->
+    <div class="pe-combine">
+      <h3>位置编码如何加入到词嵌入中</h3>
+      <div class="pe-combine-viz">
+        <div class="pe-combine-block emb-block">
+          <div class="pe-block-label">词嵌入</div>
+          <div class="pe-block-inner">Token Embedding<br/><small>512 维</small></div>
+        </div>
+        <div class="pe-combine-op">+</div>
+        <div class="pe-combine-block pos-block">
+          <div class="pe-block-label">位置编码</div>
+          <div class="pe-block-inner">Positional Encoding<br/><small>512 维（固定）</small></div>
+        </div>
+        <div class="pe-combine-op">=</div>
+        <div class="pe-combine-block out-block">
+          <div class="pe-block-label">最终输入</div>
+          <div class="pe-block-inner">词义 + 位置信息<br/><small>512 维</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== TRAINING ========== -->
+<section class="section section-dark" id="training">
+  <div class="section-inner">
+    <div class="section-label">Section 06</div>
+    <h2 class="section-title">训练策略 &amp; 实验结果</h2>
+
+    <div class="training-grid">
+      <!-- Training details -->
+      <div class="training-card">
+        <h3>🔧 超参数配置</h3>
+        <table class="param-table">
+          <tr><td>d_model</td><td><strong>512</strong></td></tr>
+          <tr><td>头数 h</td><td><strong>8</strong></td></tr>
+          <tr><td>d_k = d_v</td><td><strong>64</strong></td></tr>
+          <tr><td>FFN 隐藏层</td><td><strong>2048</strong></td></tr>
+          <tr><td>Encoder/Decoder 层数</td><td><strong>6</strong></td></tr>
+          <tr><td>Dropout</td><td><strong>0.1</strong></td></tr>
+          <tr><td>优化器</td><td><strong>Adam</strong></td></tr>
+          <tr><td>Warmup steps</td><td><strong>4000</strong></td></tr>
+        </table>
+      </div>
+
+      <!-- Learning rate schedule -->
+      <div class="training-card">
+        <h3>📈 学习率调度</h3>
+        <p class="formula-box">$$lrate = d_{model}^{-0.5} \cdot \min(step^{-0.5},\ step \cdot warmup^{-1.5})$$</p>
+        <canvas id="lrCanvas" width="300" height="160"></canvas>
+        <p>前 4000 步线性增加，之后按步数倒数平方根衰减</p>
+      </div>
+
+      <!-- Results -->
+      <div class="training-card results-card">
+        <h3>🏆 实验结果对比</h3>
+        <div class="results-chart" id="resultsChart">
+          <div class="chart-bar-container">
+            <div class="chart-label">RNN seq2seq</div>
+            <div class="chart-bar-wrap">
+              <div class="chart-bar" style="width:55%" data-val="23.0">
+                <span>23.0</span>
+              </div>
+            </div>
+          </div>
+          <div class="chart-bar-container">
+            <div class="chart-label">ConvS2S</div>
+            <div class="chart-bar-wrap">
+              <div class="chart-bar" style="width:61.5%" data-val="25.16">
+                <span>25.16</span>
+              </div>
+            </div>
+          </div>
+          <div class="chart-bar-container">
+            <div class="chart-label">Transformer (base)</div>
+            <div class="chart-bar-wrap">
+              <div class="chart-bar tf-bar" style="width:65%" data-val="27.3">
+                <span>27.3</span>
+              </div>
+            </div>
+          </div>
+          <div class="chart-bar-container">
+            <div class="chart-label">Transformer (big)</div>
+            <div class="chart-bar-wrap">
+              <div class="chart-bar tf-bar-big" style="width:69%" data-val="28.4">
+                <span>28.4 🏆</span>
+              </div>
+            </div>
+          </div>
+          <div class="chart-x-label">BLEU Score (EN-DE)</div>
+        </div>
+      </div>
+
+      <!-- Complexity comparison -->
+      <div class="training-card">
+        <h3>⚡ 复杂度对比</h3>
+        <div class="complexity-table-wrap">
+          <table class="complexity-table">
+            <thead>
+              <tr><th>层类型</th><th>每层复杂度</th><th>顺序操作</th><th>最大路径长度</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Self-Attention</td>
+                <td>$O(n^2 \cdot d)$</td>
+                <td class="good-cell">$O(1)$</td>
+                <td class="good-cell">$O(1)$</td>
+              </tr>
+              <tr>
+                <td>RNN</td>
+                <td>$O(n \cdot d^2)$</td>
+                <td class="bad-cell">$O(n)$</td>
+                <td class="bad-cell">$O(n)$</td>
+              </tr>
+              <tr>
+                <td>CNN</td>
+                <td>$O(k \cdot n \cdot d^2)$</td>
+                <td class="good-cell">$O(1)$</td>
+                <td class="mid-cell">$O(\log_k n)$</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note-text">n = 序列长度，d = 向量维度，k = 卷积核大小</p>
+      </div>
+    </div>
+
+    <!-- Impact -->
+    <div class="impact-section">
+      <h3>🌍 Transformer 的深远影响</h3>
+      <div class="impact-timeline">
+        <div class="tl-item">
+          <div class="tl-year">2017</div>
+          <div class="tl-content"><strong>Transformer</strong><br/>机器翻译 SOTA</div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-year">2018</div>
+          <div class="tl-content"><strong>BERT / GPT</strong><br/>预训练语言模型</div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-year">2020</div>
+          <div class="tl-content"><strong>GPT-3</strong><br/>1750亿参数</div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-year">2021</div>
+          <div class="tl-content"><strong>ViT</strong><br/>图像领域 Transformer</div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-year">2022+</div>
+          <div class="tl-content"><strong>ChatGPT / LLM 时代</strong><br/>改变世界</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== QUIZ ========== -->
+<section class="section" id="quiz">
+  <div class="section-inner">
+    <div class="section-label">Section 07</div>
+    <h2 class="section-title">知识测验</h2>
+    <p class="section-desc">检验你对 Transformer 的理解</p>
+
+    <div class="quiz-container" id="quizContainer">
+      <!-- generated by JS -->
+    </div>
+
+    <div class="quiz-result" id="quizResult" style="display:none">
+      <div class="quiz-score" id="quizScore"></div>
+      <button class="quiz-retry" onclick="initQuiz()">重新测试</button>
+    </div>
+  </div>
+</section>
+
+<!-- ========== FOOTER ========== -->
+<footer class="footer">
+  <div class="footer-inner">
+    <p>基于论文 <strong>「Attention Is All You Need」</strong>（Vaswani et al., 2017）制作</p>
+    <p>数据来源：<a href="https://arxiv.org/abs/1706.03762" target="_blank">arXiv:1706.03762</a></p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
