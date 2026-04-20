@@ -248,6 +248,14 @@ canvas { display: block; }
   text-decoration: none;
 }
 
+.hero-builder {
+  margin-top: 16px;
+  font-size: .95rem;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: .08em;
+}
+
 .hero-visual {
   flex-shrink: 0;
 }
